@@ -462,9 +462,15 @@ class Controller:
 def run_ui(args) -> int:
     import signal
 
-    from .window import HicastWindow
+    try:
+        from .window_adw import Adw, HicastWindow
+        app_class = Adw.Application
+    except (ImportError, ValueError) as e:  # no libadwaita, or too old: plain GTK4 window
+        log.info("libadwaita window not available: %s", e)
+        from .window import HicastWindow
+        app_class = Gtk.Application
 
-    app = Gtk.Application(application_id=os.environ.get("HICAST_APP_ID", "io.github.hicast"))
+    app = app_class(application_id=os.environ.get("HICAST_APP_ID", "io.github.hicast"))
     state: dict = {}
 
     def use_own_icons(_app):

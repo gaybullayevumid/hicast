@@ -168,7 +168,8 @@ Modules:
 | `input.py` | Touches from the board → clicks, scrolling and dragging |
 | `ui.py` | Controller and top-bar menu contents |
 | `tray.py` | Top-bar icon and menu over D-Bus |
-| `window.py` | Optional GTK4 window (window mode) |
+| `window_adw.py` | GTK4 + libadwaita window (window mode) |
+| `window.py` | Plain GTK4 window, used when libadwaita 1.4+ is missing |
 | `audio_route.py` | Switches sound between the board and the laptop (null-sink routing) |
 | `updater.py` | Finds, checks and installs new releases |
 | `main.py` | CLI |

@@ -1,4 +1,7 @@
-"""Optional GTK4 window ("window mode"). It is a second view of the same Controller as the top-bar menu."""
+"""Plain GTK4 window ("window mode"), used when libadwaita is missing; window_adw.py is the usual one.
+
+It is a second view of the same Controller as the top-bar menu. Keep both windows' behaviour the same.
+"""
 from __future__ import annotations
 
 import gi

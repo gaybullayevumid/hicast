@@ -82,7 +82,7 @@ Bug reports and pull requests are welcome. If your board is not found, [open an 
 
 | Folder | Contents |
 |---|---|
-| [`hicast/`](hicast/) | The app: Python 3, GStreamer, GTK4 |
+| [`hicast/`](hicast/) | The app: Python 3, GStreamer, GTK4 + libadwaita |
 | [`analysis/`](analysis/) | The EShare protocol notes and helper scripts |
 
 ## License
