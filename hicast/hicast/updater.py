@@ -1,10 +1,12 @@
 """Self-update from GitHub releases.
 
 check()   asks the GitHub API for the latest release and returns it if it is newer than this version.
-install() downloads the release .deb, verifies it against the release's SHA256SUMS and installs it:
-  * system install (/usr/share/hicast, from the .deb): `pkexec apt-get install <deb>` (password dialog);
-  * user install (~/.local/share/hicast, from install.sh): the new code is unpacked from the .deb and
-    swapped in place, no password needed.
+install() downloads the release package (.deb, or .pkg.tar.zst on Arch), verifies it against the
+release's SHA256SUMS and installs it:
+  * system install (/usr/share/hicast, from the package): `pkexec apt-get install <deb>` or
+    `pkexec pacman -U <pkg>` (password dialog);
+  * user install (~/.local/share/hicast, from install.sh): the new code is unpacked from the package
+    and swapped in place, no password needed.
 The running app keeps the old code in memory until it restarts (restart()).
 """
 from __future__ import annotations
@@ -13,6 +15,7 @@ import hashlib
 import json
 import logging
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -40,8 +43,8 @@ class UpdateError(Exception):
 @dataclass
 class Release:
     version: str
-    deb_url: str
-    deb_name: str
+    pkg_url: str
+    pkg_name: str
     sums_url: str
     page_url: str
 
@@ -56,6 +59,20 @@ def _vtuple(v: str) -> tuple[int, ...]:
 
 def is_newer(remote: str, local: str = __version__) -> bool:
     return _vtuple(remote) > _vtuple(local)
+
+
+def is_arch() -> bool:
+    """Arch Linux or a derivative (Manjaro, EndeavourOS, ...)."""
+    try:
+        info = platform.freedesktop_os_release()
+    except OSError:
+        return False
+    return "arch" in (info.get("ID", ""), *info.get("ID_LIKE", "").split())
+
+
+def package_name(version: str) -> str:
+    """Release asset for this distribution (packaging/build-deb.sh, packaging/arch/PKGBUILD)."""
+    return f"hicast-{version}-1-any.pkg.tar.zst" if is_arch() else f"hicast_{version}_all.deb"
 
 
 def _get(url: str, timeout: float = 15) -> bytes:
@@ -99,9 +116,9 @@ def check() -> Release | None:
     if not tag or not is_newer(tag):
         return None
     ver = tag.lstrip("v")
-    deb = f"hicast_{ver}_all.deb"
+    pkg = package_name(ver)
     base = f"https://github.com/{REPO}/releases/download/{tag}"
-    return Release(ver, f"{base}/{deb}", deb, f"{base}/SHA256SUMS", f"https://github.com/{REPO}/releases/tag/{tag}")
+    return Release(ver, f"{base}/{pkg}", pkg, f"{base}/SHA256SUMS", f"https://github.com/{REPO}/releases/tag/{tag}")
 
 
 def _check_api() -> Release | None:
@@ -113,11 +130,11 @@ def _check_api() -> Release | None:
     if not tag or data.get("draft") or data.get("prerelease") or not is_newer(tag):
         return None
     assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])}
-    deb = next((n for n in assets if n.endswith("_all.deb")), None)
-    if not deb or "SHA256SUMS" not in assets:
-        log.info("release %s has no .deb/SHA256SUMS; ignoring", tag)
+    pkg = package_name(tag.lstrip("v"))
+    if pkg not in assets or "SHA256SUMS" not in assets:
+        log.info("release %s has no %s/SHA256SUMS; ignoring", tag, pkg)
         return None
-    return Release(tag.lstrip("v"), assets[deb], deb, assets["SHA256SUMS"], data.get("html_url", ""))
+    return Release(tag.lstrip("v"), assets[pkg], pkg, assets["SHA256SUMS"], data.get("html_url", ""))
 
 
 def ensure_launcher_icon() -> None:
@@ -149,7 +166,7 @@ def ensure_launcher_icon() -> None:
 
 
 def install_kind() -> str:
-    """'system' for the .deb install, 'user' for a writable install.sh install, '' if not updatable."""
+    """'system' for the .deb / Arch package, 'user' for a writable install.sh install, '' if not updatable."""
     if APP_DIR.parent == SYSTEM_PREFIX:
         return "system"
     if (APP_DIR.parent / "packaging").is_dir():
@@ -163,22 +180,27 @@ def _download(rel: Release) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
     try:
         sums = _get(rel.sums_url).decode()
-        blob = _get(rel.deb_url, timeout=120)
+        blob = _get(rel.pkg_url, timeout=120)
     except OSError as e:
         raise UpdateError(f"download failed: {e}") from e
-    want = next((ln.split()[0] for ln in sums.splitlines() if ln.strip().endswith(rel.deb_name)), None)
+    want = next((ln.split()[0] for ln in sums.splitlines() if ln.strip().endswith(rel.pkg_name)), None)
     if not want or hashlib.sha256(blob).hexdigest() != want.lower():
         raise UpdateError("downloaded package failed the SHA-256 check; not installing")
-    path = CACHE / rel.deb_name
+    path = CACHE / rel.pkg_name
     path.write_bytes(blob)
     path.chmod(0o644)
     return path
 
 
-def _install_user(deb: Path) -> None:
+def _unpack(pkg: Path, dest: str) -> None:
+    cmd = ["dpkg-deb", "-x", str(pkg), dest] if pkg.suffix == ".deb" else ["bsdtar", "-xf", str(pkg), "-C", dest]
+    subprocess.run(cmd, check=True, capture_output=True, timeout=60)
+
+
+def _install_user(pkg: Path) -> None:
     root = APP_DIR.parent
     with tempfile.TemporaryDirectory(dir=root) as tmp:
-        subprocess.run(["dpkg-deb", "-x", str(deb), tmp], check=True, capture_output=True, timeout=60)
+        _unpack(pkg, tmp)
         new = Path(tmp) / "usr/share/hicast/hicast"
         if not (new / "__init__.py").is_file():
             raise UpdateError("package layout not recognised")
@@ -192,16 +214,19 @@ def _install_user(deb: Path) -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
-def _install_system(deb: Path) -> None:
+def _install_system(pkg: Path) -> None:
+    if pkg.suffix == ".deb":
+        cmd, manual = ["apt-get", "install", "-y", "--allow-downgrades", str(pkg)], f"sudo apt install {pkg}"
+    else:
+        cmd, manual = ["pacman", "-U", "--noconfirm", str(pkg)], f"sudo pacman -U {pkg}"
     if not shutil.which("pkexec"):
-        raise UpdateError(f"pkexec not found; install it manually: sudo apt install {deb}")
-    r = subprocess.run(["pkexec", "apt-get", "install", "-y", "--allow-downgrades", str(deb)],
-                       capture_output=True, text=True, timeout=900)
+        raise UpdateError(f"pkexec not found; install it manually: {manual}")
+    r = subprocess.run(["pkexec", *cmd], capture_output=True, text=True, timeout=900)
     if r.returncode != 0:
         tail = (r.stderr or r.stdout).strip().splitlines()[-1:] or [f"exit {r.returncode}"]
         if r.returncode in (126, 127):
             raise UpdateError("update cancelled (password not given)")
-        raise UpdateError(f"apt failed: {tail[0]}")
+        raise UpdateError(f"{cmd[0]} failed: {tail[0]}")
 
 
 def install(rel: Release) -> None:
@@ -209,10 +234,10 @@ def install(rel: Release) -> None:
     kind = install_kind()
     if not kind:
         raise UpdateError("this copy of hicast cannot update itself (running from the source tree?)")
-    deb = _download(rel)
-    log.info("installing %s (%s install)", deb.name, kind)
+    pkg = _download(rel)
+    log.info("installing %s (%s install)", pkg.name, kind)
     try:
-        (_install_system if kind == "system" else _install_user)(deb)
+        (_install_system if kind == "system" else _install_user)(pkg)
     except (OSError, subprocess.SubprocessError) as e:
         raise UpdateError(f"install failed: {e}") from e
 

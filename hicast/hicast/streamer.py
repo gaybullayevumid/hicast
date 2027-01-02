@@ -78,7 +78,7 @@ def pick_encoder(name: str) -> str:
             return "x264"
         if _has("vah264enc"):
             return "va"
-        raise RuntimeError("no H.264 encoder found (install gstreamer1.0-plugins-ugly)")
+        raise RuntimeError("no H.264 encoder found (install gstreamer1.0-plugins-ugly, or gst-plugins-ugly on Arch)")
     return name
 
 

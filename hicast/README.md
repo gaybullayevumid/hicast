@@ -35,15 +35,24 @@ The easiest way is the `.deb` from the [latest release](https://github.com/gaybu
 sudo apt install ./hicast_*_all.deb
 ```
 
+On Arch Linux, Manjaro or EndeavourOS, download the `.pkg.tar.zst` from the same page:
+
+```bash
+sudo pacman -U ./hicast-*-any.pkg.tar.zst
+```
+
+On GNOME, also install `gnome-shell-extension-appindicator` and turn it on (log out and in once) to get
+the top-bar menu. To build the package yourself, run `makepkg -si` in `packaging/arch/`.
+
 Or install from source, in this folder:
 
 ```bash
-./install.sh            # installs apt packages (sudo), then hicast into ~/.local
-# ./install.sh --no-apt # if you installed apt-packages.txt yourself
+./install.sh             # installs system packages (sudo; apt or pacman), then hicast into ~/.local
+# ./install.sh --no-deps # if you installed the system packages yourself
 # ./install.sh --uninstall
 ```
 
-The system packages are listed in `apt-packages.txt`. hicast needs no pip packages beyond
+The system packages are listed in `apt-packages.txt` (Ubuntu) and `packaging/arch/PKGBUILD` (Arch). hicast needs no pip packages beyond
 PyGObject from apt (see `requirements.txt`). After installing, "hicast Screen Share" appears in
 the app menu.
 
@@ -96,9 +105,9 @@ hicast checks GitHub for a newer release 10 s after start, then every 15 minutes
 open the top-bar menu or the window (at most once a minute). When one exists,
 an **⬆ Update to X.Y.Z** item appears at the top of the menu (and a button in the window):
 
-1. Click it: the release `.deb` is downloaded and checked against the release's `SHA256SUMS`.
-   - Installed from the `.deb` (`/usr/share/hicast`): installed with `pkexec apt-get`, so Ubuntu asks
-     for your password.
+1. Click it: the release package (`.deb`, or `.pkg.tar.zst` on Arch) is downloaded and checked against the release's `SHA256SUMS`.
+   - Installed from the package (`/usr/share/hicast`): installed with `pkexec apt-get` or
+     `pkexec pacman -U`, so the system asks for your password.
    - Installed with `install.sh` (`~/.local/share/hicast`): the new code is swapped in place, no
      password needed.
 2. Click **⟳ Restart to finish update**: hicast disconnects and restarts on the new version.

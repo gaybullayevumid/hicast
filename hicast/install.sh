@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Install hicast for the current user (files in ~/.local), optionally installing apt dependencies.
-# Usage: ./install.sh [--no-apt] [--uninstall]
+# Install hicast for the current user (files in ~/.local), optionally installing system packages
+# (apt on Ubuntu/Debian, pacman on Arch).
+# Usage: ./install.sh [--no-deps] [--uninstall]   (--no-apt is the old name of --no-deps)
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +17,14 @@ if [[ "${1:-}" == "--uninstall" ]]; then
     exit 0
 fi
 
-if [[ "${1:-}" != "--no-apt" ]]; then
+if [[ "${1:-}" == "--no-apt" || "${1:-}" == "--no-deps" ]]; then
+    :
+elif ! command -v apt-get >/dev/null && command -v pacman >/dev/null; then
+    echo ">> Installing system packages (sudo)…"
+    # The PKGBUILD is the single list of Arch dependencies.
+    mapfile -t PKGS < <(source "$SRC/packaging/arch/PKGBUILD" && printf '%s\n' "${depends[@]}")
+    sudo pacman -S --needed --noconfirm "${PKGS[@]}"
+else
     echo ">> Installing system packages (sudo)…"
     mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$SRC/apt-packages.txt")
     # The VA driver is optional and Intel-only; do not fail if it is unavailable.

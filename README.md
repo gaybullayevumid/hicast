@@ -4,11 +4,11 @@
 
 # hicast
 
-**Mirror your Ubuntu screen to Hisense smart boards and TVs.**
+**Mirror your Linux screen to Hisense smart boards and TVs.**
 
 A native Linux client for Hi投屏 / EShare receivers, with sound and touch control.
 
-[![Release](https://img.shields.io/github/v/release/gaybullayevumid/hicast?style=flat-square&color=2459d8)](https://github.com/gaybullayevumid/hicast/releases/latest) [![Downloads](https://img.shields.io/github/downloads/gaybullayevumid/hicast/total?style=flat-square&color=1787c4)](https://github.com/gaybullayevumid/hicast/releases) ![Platform](https://img.shields.io/badge/platform-Ubuntu%2024.04%2B-0fb5a0?style=flat-square) [![License](https://img.shields.io/github/license/gaybullayevumid/hicast?style=flat-square&color=555)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/gaybullayevumid/hicast?style=flat-square&color=2459d8)](https://github.com/gaybullayevumid/hicast/releases/latest) [![Downloads](https://img.shields.io/github/downloads/gaybullayevumid/hicast/total?style=flat-square&color=1787c4)](https://github.com/gaybullayevumid/hicast/releases) ![Platform](https://img.shields.io/badge/platform-Ubuntu%2024.04%2B%20%7C%20Arch-0fb5a0?style=flat-square) [![License](https://img.shields.io/github/license/gaybullayevumid/hicast?style=flat-square&color=555)](LICENSE)
 
 [Download](https://github.com/gaybullayevumid/hicast/releases/latest) · [Features](#features) · [Installation](#installation) · [Usage](#usage) · [Troubleshooting](hicast/README.md#troubleshooting) · [Protocol](analysis/PROTOCOL.md)
 
@@ -32,10 +32,16 @@ It works with receivers that run **Hi投屏 / EShare**, the casting app on Hisen
 
 ## Installation
 
-Download the `.deb` from the [latest release](https://github.com/gaybullayevumid/hicast/releases/latest), then run this in the download folder:
+**Ubuntu:** download the `.deb` from the [latest release](https://github.com/gaybullayevumid/hicast/releases/latest), then run this in the download folder:
 
 ```bash
 sudo apt install ./hicast_*_all.deb
+```
+
+**Arch Linux, Manjaro, EndeavourOS:** download the `.pkg.tar.zst` from the same page, then run:
+
+```bash
+sudo pacman -U ./hicast-*-any.pkg.tar.zst
 ```
 
 <details>

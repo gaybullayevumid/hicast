@@ -1,0 +1,42 @@
+# Maintainer: gaybullayevumid <gaybullayevumid@users.noreply.github.com>
+pkgname=hicast
+pkgver=0.8.1
+pkgrel=1
+pkgdesc='Screen mirroring to Hisense / EShare receivers, with sound and touch control'
+arch=('any')
+url='https://github.com/gaybullayevumid/hicast'
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita'
+         'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-plugins-ugly'
+         'gst-plugin-pipewire' 'libfdk-aac' 'libpulse' 'libxtst' 'xdg-desktop-portal' 'hicolor-icon-theme')
+optdepends=('xdg-desktop-portal-gnome: screen sharing on GNOME (Wayland)'
+            'xdg-desktop-portal-kde: screen sharing on KDE Plasma (Wayland)'
+            'gnome-shell-extension-appindicator: top-bar menu on GNOME'
+            'gst-plugin-va: hardware H.264 encoding (--encoder va)'
+            'polkit: install updates from inside the app')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+# Filled in with updpkgsums once the release tag exists.
+sha256sums=('SKIP')
+
+package() {
+  cd "$pkgname-$pkgver/hicast"
+  install -d "$pkgdir/usr/share/$pkgname"
+  cp -r hicast "$pkgdir/usr/share/$pkgname/"
+  find "$pkgdir/usr/share/$pkgname" -type d -exec chmod 755 {} +
+  find "$pkgdir/usr/share/$pkgname" -type f -exec chmod 644 {} +
+  # Byte-code for the packaged Python version, so that pacman owns it.
+  python -m compileall -q -s "$pkgdir" "$pkgdir/usr/share/$pkgname/hicast"
+
+  install -d "$pkgdir/usr/bin"
+  cat > "$pkgdir/usr/bin/hicast" <<'LAUNCH'
+#!/bin/sh
+# hicast launcher (Arch package)
+exec env PYTHONPATH="/usr/share/hicast${PYTHONPATH:+:$PYTHONPATH}" python3 -m hicast "$@"
+LAUNCH
+  chmod 755 "$pkgdir/usr/bin/hicast"
+
+  install -Dm644 data/hicast.desktop "$pkgdir/usr/share/applications/hicast.desktop"
+  install -Dm644 hicast/icons/hicast.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/hicast.svg"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
